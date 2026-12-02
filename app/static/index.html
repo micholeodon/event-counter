@@ -3,57 +3,62 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b0a1c" />
   <title>Event Countdown</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="static/styles.css" />
   <script>window.LINGER_SECONDS = parseInt("__LINGER_SECONDS__", 10) || 3600;</script>
 </head>
 <body>
+  <canvas id="sky" aria-hidden="true"></canvas>
+
   <header>
-    <h1>Event Countdown</h1>
+    <h1>Event <em>Countdown</em></h1>
     <div class="header-actions">
-      <button id="fmt-btn" title="Toggle 12/24-hour time"></button>
-      <button id="add-btn">+ Add Event</button>
+      <button id="fmt-btn" class="ghost" title="Toggle 12/24-hour time"></button>
+      <button id="add-btn" class="gold">+ Add Event</button>
     </div>
   </header>
 
   <main id="bars"></main>
-  <p id="empty" hidden>No events yet.</p>
+  <p id="empty" hidden>The gate is quiet. No events yet.</p>
 
   <!-- Add Event dialog -->
   <dialog id="add-dialog">
     <form id="add-form" method="dialog">
       <h2>Add Event</h2>
-      <p>
-        <label>Title<br /><input type="text" id="f-title" required maxlength="120" /></label>
-      </p>
-      <p>
-        <label>Date<br /><input type="date" id="f-date" required /></label>
-      </p>
-      <p>
-        <label>Time<br /><input type="time" id="f-time" required /></label>
-      </p>
+      <label>Title<input type="text" id="f-title" required maxlength="120" /></label>
+      <div class="row2">
+        <label>Date<input type="date" id="f-date" required /></label>
+        <label>Time<input type="time" id="f-time" required /></label>
+      </div>
       <p class="hint">Entered in your local time.</p>
       <menu>
-        <button type="button" id="cancel-btn">Cancel</button>
-        <button type="submit" id="save-btn">Add</button>
+        <button type="button" id="cancel-btn" class="ghost">Cancel</button>
+        <button type="submit" id="save-btn" class="gold">Add</button>
       </menu>
     </form>
   </dialog>
 
   <!-- Timezone preview dialog -->
   <dialog id="tz-dialog">
-    <h2>Preview timezone</h2>
-    <p>
-      <input type="text" id="tz-city" placeholder="City (e.g. Guarda)" />
-      <button type="button" id="tz-go">Show</button>
-    </p>
-    <p><select id="tz-select"></select></p>
+    <h2>Where are you?</h2>
+    <input type="search" id="tz-city" placeholder="Type your city, e.g. Warszawa"
+           autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" />
+    <ul id="tz-suggest" role="listbox"></ul>
     <p id="tz-result"></p>
+    <details id="tz-manual">
+      <summary>or pick a time zone</summary>
+      <select id="tz-select"></select>
+    </details>
     <menu>
-      <button type="button" id="tz-close">Close</button>
+      <button type="button" id="tz-close" class="ghost">Close</button>
     </menu>
   </dialog>
 
+  <script type="module" src="static/scene.js"></script>
   <script src="static/app.js"></script>
 </body>
 </html>

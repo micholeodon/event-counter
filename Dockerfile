@@ -4,7 +4,7 @@ WORKDIR /srv
 
 # Install dependencies from pyproject (no build step needed for runtime).
 COPY pyproject.toml README.md ./
-RUN pip install --no-cache-dir fastapi "uvicorn[standard]"
+RUN pip install --no-cache-dir fastapi "uvicorn[standard]" rapidfuzz
 
 # App code + static assets.
 COPY app ./app

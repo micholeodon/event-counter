@@ -14,8 +14,14 @@ timezone.
   (default 1 hour, configurable); during it the hero also counts down to the next event.
 - Add events via a modal (entered in local time, saved as UTC).
 - Delete events with a confirmation prompt.
-- Per-event **timezone preview**: type a city (resolved to IANA) or pick from a
-  dropdown; last-used zone remembered in localStorage.
+- Per-event **timezone preview**: type a city and pick from live suggestions
+  (~34k cities from GeoNames, case/diacritic-insensitive, typo-tolerant, alternate
+  names like "Warszawa" or "Lizbona") or pick a zone from a dropdown; last choice
+  remembered in localStorage. City data is rebuilt with `scripts/build_cities.py`.
+- "Ancient teleport" theme: a 3D marble gate (two fluted Greek columns under an arch,
+  Three.js, vendored in `app/static/vendor/`) with a glowing portal that slowly pulls
+  motes of light inside; static starfield behind; brighter while an event is live.
+  Falls back to a CSS gradient without WebGL; static frame with reduced motion.
 
 ## Run locally
 
@@ -69,3 +75,4 @@ docker run -d -p 8000:8000 -v event_data:/data -e LINGER_SECONDS=1800 event-coun
 | GET    | `/api/events`       | List events, ascending by start time         |
 | POST   | `/api/events`       | `{ "title", "start_utc" }` → created event   |
 | DELETE | `/api/events/{id}`  | 204 on delete, 404 if missing                |
+| GET    | `/api/cities?q=`    | City suggestions `[{name, country, tz, population}]` |

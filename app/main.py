@@ -3,12 +3,12 @@
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, field_validator
 
-from . import db
+from . import cities, db
 from .config import LINGER_SECONDS
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -19,6 +19,7 @@ app = FastAPI(title="Event Countdown")
 @app.on_event("startup")
 def _startup() -> None:
     db.init_db()
+    cities._index()  # warm the city index
 
 
 class EventIn(BaseModel):
@@ -62,6 +63,12 @@ def list_events() -> list[dict]:
 def delete_event(event_id: int) -> None:
     if not db.delete_event(event_id):
         raise HTTPException(status_code=404, detail="event not found")
+
+
+@app.get("/api/cities")
+def search_cities(q: str = Query("", max_length=80), limit: int = Query(8, ge=1, le=20)) -> list[dict]:
+    """Typo-tolerant city search returning IANA timezones."""
+    return cities.search(q, limit)
 
 
 @app.get("/", response_class=HTMLResponse)

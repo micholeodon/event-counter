@@ -3,30 +3,11 @@
 const LINGER_MS = (window.LINGER_SECONDS || 3600) * 1000;
 const TZ_STORE_KEY = "ec_last_tz";
 const H12_STORE_KEY = "ec_hour12";
+const TZ_CITY_KEY = "ec_last_city";
 
 // Hour format: stored as "12" or "24". Default follows the browser locale.
 let hour12 = localStorage.getItem(H12_STORE_KEY);
 hour12 = hour12 === null ? undefined : hour12 === "12";
-
-// Curated city -> IANA timezone lookup. Extend as needed.
-const CITY_TZ = {
-  "warsaw": "Europe/Warsaw",
-  "warszawa": "Europe/Warsaw",
-  "guarda": "Europe/Lisbon",
-  "lisbon": "Europe/Lisbon",
-  "lisboa": "Europe/Lisbon",
-  "porto": "Europe/Lisbon",
-  "london": "Europe/London",
-  "berlin": "Europe/Berlin",
-  "paris": "Europe/Paris",
-  "madrid": "Europe/Madrid",
-  "new york": "America/New_York",
-  "los angeles": "America/Los_Angeles",
-  "chicago": "America/Chicago",
-  "tokyo": "Asia/Tokyo",
-  "sydney": "Australia/Sydney",
-  "utc": "UTC",
-};
 
 let events = []; // {id, title, start_utc, startMs}
 
@@ -109,6 +90,8 @@ function render() {
 
   let html = "";
   if (hero) html += heroHtml(hero, rest[0] || null, now);
+  window.portalLive = !!hero && hero.startMs <= now;
+  if (window.setPortalLive) window.setPortalLive(window.portalLive);
   for (const e of rest) html += compactHtml(e, now);
   barsEl.innerHTML = html;
 }
@@ -130,20 +113,22 @@ function heroHtml(e, next, now) {
       nextLine = `<div class="hero-next">Next: ${escapeHtml(next.title)} in <span class="cd" data-target="${next.startMs}"></span></div>`;
     }
     center = `
-      <div class="hero-badge">● IN PROGRESS</div>
+      <div class="hero-badge"><i></i>Portal open · in progress</div>
       <div class="hero-cd cd" data-target="${e.startMs + LINGER_MS}" data-leftlabel="left"></div>
       ${nextLine}`;
   } else {
     center = `
-      <div class="hero-label">Starts in</div>
-      <div class="hero-cd cd" data-target="${e.startMs}"></div>`;
+            <div class="hero-cd cd" data-target="${e.startMs}"></div>`;
   }
   return `
-    <section class="bar hero">
-      <div class="hero-actions">${actionsHtml(e)}</div>
+    <section class="bar hero${inProgress ? " live" : ""}">
+      <div class="hero-head">
+        <span class="hero-kicker">${inProgress ? "" : "Next gathering"}</span>
+        <span class="hero-actions">${actionsHtml(e)}</span>
+      </div>
       <h2 class="hero-title">${escapeHtml(e.title)}</h2>
       ${center}
-      <div class="hero-when">${fmtLocal(e.startMs)} your time</div>
+      <div class="hero-when">${fmtLocal(e.startMs)} <span>· your time</span></div>
     </section>`;
 }
 
@@ -170,8 +155,8 @@ function tick() {
   // Update all countdowns from absolute targets.
   for (const el of document.querySelectorAll(".cd")) {
     const target = parseInt(el.dataset.target, 10);
-    const txt = fmtCountdown(target - now);
-    el.textContent = el.dataset.leftlabel ? `${txt} left` : txt;
+    const txt = fmtCountdown(target - now).replace(/(\d+)([dhms])/g, '$1<small>$2</small>');
+    el.innerHTML = el.dataset.leftlabel ? `${txt} <small>left</small>` : txt;
   }
 }
 
@@ -234,30 +219,98 @@ barsEl.addEventListener("click", (ev) => {
   if (tz) openTzDialog(tz);
 });
 
+const tzSuggest = document.getElementById("tz-suggest");
+const regionName = (() => {
+  try { const dn = new Intl.DisplayNames(["en"], { type: "region" }); return (cc) => dn.of(cc) || cc; }
+  catch { return (cc) => cc; }
+})();
+let tzMatches = [];
+let tzActive = 0;
+let tzSeq = 0;
+let tzTimer = null;
+
 function openTzDialog(btn) {
   tzStartMs = parseInt(btn.dataset.start, 10);
   const last = localStorage.getItem(TZ_STORE_KEY) || "";
   tzCity.value = "";
+  tzSuggest.innerHTML = "";
+  tzMatches = [];
   if (last) tzSelect.value = last;
-  updateTzResult(last || tzSelect.value);
+  updateTzResult(last || Intl.DateTimeFormat().resolvedOptions().timeZone, last ? localStorage.getItem(TZ_CITY_KEY) : null);
   tzDialog.showModal();
 }
 
-function resolveCity(name) {
-  return CITY_TZ[name.trim().toLowerCase()] || null;
+function shortTime(tz) {
+  const opts = { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: tz };
+  if (hour12 !== undefined) opts.hour12 = hour12;
+  return new Intl.DateTimeFormat(undefined, opts).format(new Date(tzStartMs));
 }
 
-function updateTzResult(tz) {
+function updateTzResult(tz, label) {
   if (!tz || tzStartMs == null) { tzResult.textContent = ""; return; }
-  tzResult.textContent = `${fmtLocal(tzStartMs, tz)} (${tz})`;
+  const where = label ? `${escapeHtml(label)} · ${tz}` : tz;
+  tzResult.innerHTML = `<b>${escapeHtml(fmtLocal(tzStartMs, tz))}</b>${where}`;
   localStorage.setItem(TZ_STORE_KEY, tz);
+  if (label) localStorage.setItem(TZ_CITY_KEY, label); else localStorage.removeItem(TZ_CITY_KEY);
   tzSelect.value = tz;
 }
 
-document.getElementById("tz-go").addEventListener("click", () => {
-  const tz = resolveCity(tzCity.value);
-  if (tz) updateTzResult(tz);
-  else tzResult.textContent = "City not found — pick from the list below.";
+function renderSuggest() {
+  if (!tzCity.value.trim()) { tzSuggest.innerHTML = ""; return; }
+  if (!tzMatches.length) {
+    tzSuggest.innerHTML = `<li class="s-empty">No city found. Try another spelling or pick a zone below.</li>`;
+    return;
+  }
+  tzSuggest.innerHTML = tzMatches.map((c, i) => `
+    <li role="option" data-i="${i}" class="${i === tzActive ? "active" : ""}">
+      <span class="s-name">${escapeHtml(c.name)}</span>
+      <span class="s-meta">${escapeHtml(regionName(c.country))} · ${escapeHtml(c.tz)}</span>
+      <span class="s-time">${escapeHtml(shortTime(c.tz))}</span>
+    </li>`).join("");
+}
+
+function pickCity(i) {
+  const c = tzMatches[i];
+  if (!c) return;
+  updateTzResult(c.tz, `${c.name}, ${regionName(c.country)}`);
+  tzCity.value = c.name;
+  tzMatches = [];
+  tzSuggest.innerHTML = "";
+  tzCity.blur();
+}
+
+async function searchCities() {
+  const q = tzCity.value.trim();
+  const seq = ++tzSeq;
+  if (!q) { tzMatches = []; renderSuggest(); return; }
+  try {
+    const res = await fetch(`api/cities?q=${encodeURIComponent(q)}&limit=7`);
+    const data = await res.json();
+    if (seq !== tzSeq) return; // a newer query is in flight
+    tzMatches = data;
+    tzActive = 0;
+    renderSuggest();
+  } catch { /* network hiccup: keep previous list */ }
+}
+
+tzCity.addEventListener("input", () => {
+  clearTimeout(tzTimer);
+  tzTimer = setTimeout(searchCities, 160);
+});
+tzCity.addEventListener("keydown", (ev) => {
+  if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+    if (!tzMatches.length) return;
+    ev.preventDefault();
+    tzActive = (tzActive + (ev.key === "ArrowDown" ? 1 : -1) + tzMatches.length) % tzMatches.length;
+    renderSuggest();
+  } else if (ev.key === "Enter") {
+    ev.preventDefault();
+    if (tzMatches.length) pickCity(tzActive);
+  }
+});
+tzSuggest.addEventListener("click", (ev) => {
+  const li = ev.target.closest("li[data-i]");
+  if (li) pickCity(parseInt(li.dataset.i, 10));
 });
 tzSelect.addEventListener("change", () => updateTzResult(tzSelect.value));
 document.getElementById("tz-close").addEventListener("click", () => tzDialog.close());
@@ -266,7 +319,7 @@ document.getElementById("tz-close").addEventListener("click", () => tzDialog.clo
 function initTzDropdown() {
   let zones;
   try { zones = Intl.supportedValuesOf("timeZone"); }
-  catch { zones = Object.values(CITY_TZ); }
+  catch { zones = ["UTC", Intl.DateTimeFormat().resolvedOptions().timeZone]; }
   tzSelect.innerHTML = zones.map((z) => `<option value="${z}">${z}</option>`).join("");
   const last = localStorage.getItem(TZ_STORE_KEY);
   if (last) tzSelect.value = last;
