@@ -157,6 +157,17 @@ function tick() {
     const target = parseInt(el.dataset.target, 10);
     const txt = fmtCountdown(target - now).replace(/(\d+)([dhms])/g, '$1<small>$2</small>');
     el.innerHTML = el.dataset.leftlabel ? `${txt} <small>left</small>` : txt;
+    if (el.classList.contains("hero-cd")) fitText(el);
+  }
+}
+
+// Shrink the big countdown until it fits its card (long day counts on phones).
+function fitText(el) {
+  if (el.scrollWidth <= el.clientWidth) return;
+  let size = parseFloat(getComputedStyle(el).fontSize);
+  for (let i = 0; i < 20 && el.scrollWidth > el.clientWidth && size > 18; i++) {
+    size *= 0.94;
+    el.style.fontSize = `${size}px`;
   }
 }
 

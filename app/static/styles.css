@@ -1,4 +1,5 @@
 :root {
+  color-scheme: dark;
   --ink: #f5f1ec;
   --muted: rgba(236, 228, 240, 0.62);
   --faint: rgba(236, 228, 240, 0.38);
@@ -49,7 +50,7 @@ header {
 header h1 {
   font-family: var(--serif);
   font-weight: 400;
-  font-size: 26px;
+  font-size: clamp(21px, 6.4vw, 26px);
   letter-spacing: -0.01em;
   margin: 0;
   white-space: nowrap;
@@ -74,11 +75,16 @@ button {
 button:hover { background: rgba(255, 255, 255, 0.12); }
 button:active { transform: scale(0.97); }
 button.gold {
-  background: var(--ink);
-  color: #1a1530;
-  border-color: transparent;
+  background: rgba(244, 184, 164, 0.16);
+  color: var(--ink);
+  border-color: rgba(244, 184, 164, 0.55);
 }
-button.gold:hover { background: #fff; }
+button.gold:hover { background: rgba(244, 184, 164, 0.28); }
+
+@media (max-width: 380px) {
+  header button { padding: 8px 11px; }
+  .header-actions { gap: 6px; }
+}
 
 /* ---------- layout: temple lives in the top of the viewport ---------- */
 #bars {
@@ -141,10 +147,9 @@ button.gold:hover { background: #fff; }
   letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  background: linear-gradient(100deg, #fff 30%, var(--peach) 70%, var(--lilac));
-  -webkit-background-clip: text;
-          background-clip: text;
-  color: transparent;
+  max-width: 100%;
+  color: var(--ink);
+  text-shadow: 0 0 28px rgba(195, 180, 242, 0.35);
 }
 .hero-cd small, .cd small {
   font-size: 0.42em;
@@ -152,7 +157,6 @@ button.gold:hover { background: #fff; }
   letter-spacing: 0;
   margin: 0 0.35em 0 0.08em;
   color: var(--muted);
-  -webkit-text-fill-color: var(--muted);
 }
 .hero-when { color: var(--ink); margin-top: 14px; font-size: 14px; }
 .hero-when span { color: var(--faint); }
