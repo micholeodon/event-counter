@@ -316,7 +316,7 @@ scene.add(rim);
 const GATE_CY = GATE_TOP / 2;
 function frame() {
   const w = innerWidth, h = innerHeight;
-  renderer.setSize(w, h, false);
+  renderer.setSize(w, h);
   camera.aspect = w / h;
   const portrait = camera.aspect < 1;
   camera.fov = portrait ? 38 : 30;

@@ -1,5 +1,6 @@
 """FastAPI app: event CRUD API + single-page countdown frontend."""
 
+import hashlib
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -12,6 +13,11 @@ from . import cities, db
 from .config import LINGER_SECONDS
 
 STATIC_DIR = Path(__file__).parent / "static"
+
+# Cache-busting token: changes whenever any static asset changes.
+ASSET_VERSION = hashlib.sha1(
+    b"".join(p.read_bytes() for p in sorted(STATIC_DIR.glob("*.*")) if p.name != "index.html")
+).hexdigest()[:10]
 
 app = FastAPI(title="Event Countdown")
 
@@ -72,10 +78,12 @@ def search_cities(q: str = Query("", max_length=80), limit: int = Query(8, ge=1,
 
 
 @app.get("/", response_class=HTMLResponse)
-def index() -> str:
+def index() -> HTMLResponse:
     """Serve the single page, inlining linger_seconds for the frontend."""
     html = (STATIC_DIR / "index.html").read_text()
-    return html.replace("__LINGER_SECONDS__", str(LINGER_SECONDS))
+    html = html.replace("__LINGER_SECONDS__", str(LINGER_SECONDS))
+    html = html.replace("__V__", ASSET_VERSION)
+    return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
 
 
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
