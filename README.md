@@ -21,6 +21,9 @@ timezone.
 - "Ancient teleport" theme: a 3D marble gate (two fluted Greek columns under an arch,
   Three.js, vendored in `app/static/vendor/`) with a glowing portal that slowly pulls
   motes of light inside; static starfield behind; brighter while an event is live.
+  The arch carries a carved palmette-and-lotus relief (`app/static/relief.js`, painted
+  height map -> displacement + object-space normals); preview others with
+  `?relief=acanthus|coffers|none`.
   Falls back to a CSS gradient without WebGL; static frame with reduced motion.
 
 ## Run locally

@@ -188,7 +188,25 @@ function archGeo(rIn, rOut, depth) {
 add(archGeo(ARCH_IN, ARCH_OUT, COL_R * 2.6), 0, CAP_TOP);
 add(archGeo(ARCH_OUT - 0.02, ARCH_OUT + 0.22, COL_R * 2.2), 0, CAP_TOP);
 add(archGeo(ARCH_IN - 0.12, ARCH_IN + 0.02, COL_R * 2.2), 0, CAP_TOP);
-add(new THREE.BoxGeometry(0.7, 0.95, COL_R * 2.9), 0, CAP_TOP + (ARCH_IN + ARCH_OUT) / 2 + 0.05); // keystone
+{ // keystone: tapered block standing proud of the relief
+  const k = new THREE.Shape();
+  const kb = ARCH_IN - 0.08, kt = ARCH_OUT + 0.3;
+  k.moveTo(-0.34, kb); k.lineTo(0.34, kb); k.lineTo(0.5, kt); k.lineTo(-0.5, kt); k.closePath();
+  const kd = COL_R * 4.0;
+  const kg = new THREE.ExtrudeGeometry(k, { depth: kd, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 2 });
+  kg.translate(0, 0, -kd / 2);
+  add(kg, 0, CAP_TOP);
+}
+
+// carved relief on the arch face (variant via ?relief=anthemion|acanthus|coffers|none)
+const QS = new URLSearchParams(location.search);
+const CLOSEUP = QS.get("cam") === "arch";
+const RELIEF = QS.get("relief") || "anthemion";
+if (RELIEF !== "none") {
+  const { buildRelief } = await import(`./relief.js${new URL(import.meta.url).search}`);
+  const relief = buildRelief(THREE, RELIEF, { rIn: ARCH_IN, rOut: ARCH_OUT, z: COL_R * 1.3 + 0.045, y: CAP_TOP, marbleMap });
+  if (relief) gate.add(relief);
+}
 
 // ---------- portal ----------
 const PW = ARCH_IN * 2, PH = CAP_TOP - BASE_Y + ARCH_IN;
@@ -308,7 +326,7 @@ scene.add(new THREE.HemisphereLight("#7d76b8", "#15122a", 0.6));
 const keyLight = new THREE.DirectionalLight("#ffe6d6", 1.3);   // soft moonlight, front-left
 keyLight.position.set(-14, 18, 22);
 scene.add(keyLight);
-const rim = new THREE.DirectionalLight("#86d6d8", 1.6);         // teal edge from behind
+const rim = new THREE.DirectionalLight("#86d6d8", 1.15);         // teal edge from behind
 rim.position.set(12, 8, -20);
 scene.add(rim);
 
@@ -338,10 +356,18 @@ const look = new THREE.Vector3();
 function render(t) {
   const d = camera.userData.dist;
   const sway = still ? 0 : Math.sin(t * 0.05);
-  camera.position.set(sway * 1.2, GATE_CY * 0.55, GATE_Z + d);
-  look.set(0, GATE_CY, GATE_Z);
-  camera.lookAt(look);
-  camera.setViewOffset(innerWidth, innerHeight, 0, camera.userData.shift * innerHeight, innerWidth, innerHeight);
+  if (CLOSEUP) {
+    // preview-only camera: zoomed onto the arch
+    camera.position.set(-2.5, CAP_TOP + 1.2, GATE_Z + 13);
+    look.set(0, CAP_TOP + 1.6, GATE_Z);
+    camera.lookAt(look);
+    camera.clearViewOffset();
+  } else {
+    camera.position.set(sway * 1.2, GATE_CY * 0.55, GATE_Z + d);
+    look.set(0, GATE_CY, GATE_Z);
+    camera.lookAt(look);
+    camera.setViewOffset(innerWidth, innerHeight, 0, camera.userData.shift * innerHeight, innerWidth, innerHeight);
+  }
   sky.position.copy(camera.position);
 
   live += (liveTarget - live) * 0.03;
